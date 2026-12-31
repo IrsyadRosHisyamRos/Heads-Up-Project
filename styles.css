@@ -31,3 +31,4 @@ body.playing .topbar{display:none}
 #pauseMenu.hidden{display:none}
 #pauseMenu button{width:min(280px,80vw)}
 #pauseMenu button:disabled{opacity:.4}
+.image-placeholder{font-size:16px;text-align:center;padding:12px}

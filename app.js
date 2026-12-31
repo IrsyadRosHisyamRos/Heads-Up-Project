@@ -56,14 +56,17 @@ function danbooruTags(item){return characterTags[item.name]||null;}
 async function loadCharacterImage(item){
  const img=$("characterImage"),placeholder=$("loadingImage"),request=++imageRequest;
  img.classList.add("hidden");img.removeAttribute("src");placeholder.classList.remove("hidden");placeholder.textContent="✦";
- const tags=danbooruTags(item);if(!tags)return;
+ const tags=danbooruTags(item);const note=m=>{if(request===imageRequest&&current===item)placeholder.textContent=m;};
+ if(!window.HEADSUP_TAGS){note("Picture error: tags.js is missing");return;}
+ if(!tags)return;
+ note("Loading picture…");let why="no suitable picture found";
  // Anonymous searches allow only 2 tags (character + solo); rating: does not count.
- const blocked=/(^| )(swimsuit|bikini|underwear|panties|bra|lingerie|cleavage|nude|ass|blood|gore|guro|comic|meme)( |$)/;
+ const blocked=/(^| )(swimsuit|bikini|underwear|panties|bra|lingerie|cleavage|nude|ass|blood|gore|guro|comic|meme|trading_card|card_\(medium\))( |$)/;
  for(const tag of tags){
   try{
-   const q=new URLSearchParams({tags:`${tag} solo rating:g`,limit:"60",random:"true"});
+   const q=new URLSearchParams({tags:`${tag} solo rating:g`,limit:"40",random:"true",only:"id,tag_string,score,rating,file_ext,large_file_url,file_url,preview_file_url"});
    const response=await fetch(`${DANBOORU}?${q}`);
-   if(!response.ok)continue;
+   if(!response.ok){why=`Danbooru replied ${response.status}`;continue;}
    const posts=await response.json();
    if(request!==imageRequest||current!==item)return;
    const safe=posts.filter(p=>p.rating==="g"&&p.score>=0&&/^(jpg|jpeg|png|webp)$/.test(p.file_ext)&&(p.large_file_url||p.file_url)&&String(p.tag_string).split(" ").includes(tag)&&!blocked.test(p.tag_string));
@@ -71,11 +74,13 @@ async function loadCharacterImage(item){
    const clean=safe.filter(p=>/simple_background|white_background|full_body/.test(p.tag_string));
    const pool=clean.length>=3?clean:safe;
    const chosen=pool[Math.floor(Math.random()*pool.length)];
+   const urls=[chosen.large_file_url||chosen.file_url,chosen.preview_file_url].filter(Boolean);
    img.onload=()=>{if(request!==imageRequest)return;placeholder.classList.add("hidden");img.classList.remove("hidden");item.sourceUrl=`https://danbooru.donmai.us/posts/${chosen.id}`;};
-   img.onerror=()=>{if(request===imageRequest){img.classList.add("hidden");placeholder.classList.remove("hidden");}};
-   img.src=chosen.large_file_url||chosen.file_url;return;
-  }catch(e){}
+   img.onerror=()=>{if(request!==imageRequest)return;urls.shift();if(urls.length)img.src=urls[0];else note("Picture error: image file would not load");};
+   img.src=urls[0];return;
+  }catch(e){why=`search failed (${e.name})`;}
  }
+ note("Picture error: "+why);
 }
 function renderCard(item){
  $("word").textContent=isMs()?(item.nameMs||item.name):item.name;$("franchise").textContent=item.franchise||"";$("subtext").textContent=(isMs()?(item.subtextMs||item.subtext):item.subtext)||item.theme;$("cardTheme").textContent=item.theme;
