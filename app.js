@@ -8,23 +8,19 @@ let language = localStorage.getItem("hu_lang") || "en";
 let duration = Number(localStorage.getItem("hu_duration") || 60);
 let sound = localStorage.getItem("hu_sound") !== "false";
 let selectedTheme = "Gaming", deck = [], current = null, timeLeft = duration, score = 0, passed = 0, played = 0, interval = null, history = [], audioCtx = null;
-let msLeft = 0, lastTick = 0, holdTimer = null, wakeLock = null;
+let msLeft = 0, lastTick = 0, wakeLock = null;
 let transitionLock = false, transitionTimer = null, imageRequest = 0;
 const allItems = () => [...builtIn,...custom];
 const isMs = () => language === "ms";
 const DANBOORU = "https://danbooru.donmai.us/posts.json";
 // Explicit canonical tags prevent ambiguous names (e.g. Sonic, Link, Tom) from
 // returning unrelated search results. Unknown/custom cards intentionally show a placeholder.
-const characterTags = {
- "Mario":["mario_(mario)"],"Link":["link_(the_legend_of_zelda)"],"Lara Croft":["lara_croft"],"Pikachu":["pikachu"],"Sonic":["sonic_(sonic_the_hedgehog)"],"Kirby":["kirby_(character)"],
- "Naruto Uzumaki":["uzumaki_naruto"],"Monkey D. Luffy":["monkey_d._luffy","monkey_d_luffy"],"Son Goku":["son_goku"],"Sailor Moon":["tsukino_usagi"],"Satoru Gojo":["gojou_satoru"],"Tanjiro Kamado":["kamado_tanjirou"],"Eren Yeager":["yeager_eren"],"Izuku Midoriya":["midoriya_izuku"],"Light Yagami":["yagami_light"],"Anya Forger":["anya_forger"],"Levi Ackerman":["ackerman_levi"],"Kakashi Hatake":["hatake_kakashi"],"Roronoa Zoro":["roronoa_zoro"],"Nezuko Kamado":["kamado_nezuko"],"Edward Elric":["edward_elric"],"Totoro":["totoro"],"Nami":["nami_(one_piece)"],"Sasuke Uchiha":["uchiha_sasuke"],"Kyojuro Rengoku":["rengoku_kyojurou"],
- "SpongeBob SquarePants":["spongebob_squarepants"],"Bugs Bunny":["bugs_bunny"],"Mickey Mouse":["mickey_mouse"],"Scooby-Doo":["scooby_doo"],"Tom":["tom_(tom_and_jerry)"],"Jerry":["jerry_(tom_and_jerry)"],"Doraemon":["doraemon"],"Shin-chan":["nono_hara_shinnosuke"],"Ben Tennyson":["ben_tennyson"],"Finn the Human":["finn_(adventure_time)"],"Jake the Dog":["jake_(adventure_time)"],"Rick Sanchez":["rick_sanchez"],"Aang":["aang"],"Po":["po_(kung_fu_panda)"],"Puss in Boots":["puss_in_boots"],"Elsa":["elsa_(frozen)"],"Gru":["gru_(despicable_me)"],"Garfield":["garfield_(character)"],
- "Spider-Man":["spider-man"],"Batman":["batman"],"Superman":["superman"],"Wonder Woman":["wonder_woman"],"Iron Man":["iron_man"],"Captain America":["captain_america"],"Thor":["thor_(marvel)"],"Black Panther":["black_panther_(marvel)"],"The Flash":["the_flash"],"Aquaman":["aquaman"],"Hulk":["hulk"],"Wolverine":["wolverine"],"Deadpool":["deadpool"],"Doctor Strange":["doctor_strange"],"Harley Quinn":["harley_quinn"],
-};
+const characterTags = window.HEADSUP_TAGS || {};
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active");}
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2100);}
-function beep(freq=660,ms=100){if(!sound)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=freq;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.09,audioCtx.currentTime+.012);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+ms/1000);o.start();o.stop(audioCtx.currentTime+ms/1000+.02);}catch(e){}}
-function playFeedback(correct){if(!sound)return;beep(correct?880:300,105);setTimeout(()=>beep(correct?1175:220,115),125);}
+// Square/saw waves through a compressor carry much better on phone speakers than a quiet sine.
+function beep(freq=660,ms=100,type="square",delay=0){if(!sound)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state!=="running")audioCtx.resume();const t=audioCtx.currentTime+delay,o=audioCtx.createOscillator(),g=audioCtx.createGain(),k=audioCtx.createDynamicsCompressor();o.type=type;o.frequency.value=freq;o.connect(g);g.connect(k);k.connect(audioCtx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.7,t+.012);g.gain.setValueAtTime(.7,t+ms*.7/1000);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.start(t);o.stop(t+ms/1000+.02);}catch(e){}}
+function playFeedback(correct){if(correct){beep(988,130);beep(1319,260,"square",.13);}else{beep(440,160,"sawtooth");beep(294,300,"sawtooth",.17);}}
 function renderThemes(){
  const grid=$("themeGrid"), customThemes=[...new Set(custom.map(x=>x.theme))];
  const names=[...themes,...customThemes.filter(t=>!themes.includes(t))];grid.innerHTML="";
@@ -46,42 +42,39 @@ function leaveImmersive(){
  try{if(screen.orientation?.unlock)screen.orientation.unlock();}catch(e){}
  try{if(document.fullscreenElement)document.exitFullscreen?.();}catch(e){}
 }
-function start(){score=passed=played=0;history=[];msLeft=duration*1000;timeLeft=duration;transitionLock=false;clearTimeout(transitionTimer);$("answerFeedback").className="answer-feedback";show("game");document.body.classList.add("playing");document.activeElement?.blur();enterImmersive();keepAwake();beep(520,80);nextCard();lastTick=performance.now();clearInterval(interval);interval=setInterval(tick,100);}
+let paused=false, unlockTimer=null;
+function endTransition(){$("answerFeedback").classList.remove("show");transitionLock=false;if(msLeft<=0){finish();return;}nextCard();}
+function pause(){if(paused||!document.body.classList.contains("playing"))return;paused=true;clearTimeout(transitionTimer);$("pauseMenu").classList.remove("hidden");const q=$("quitBtn");let n=3;q.disabled=true;q.textContent=`Exit (${n})`;clearInterval(unlockTimer);unlockTimer=setInterval(()=>{n--;q.textContent=n>0?`Exit (${n})`:"✕ Exit game";if(n<=0){q.disabled=false;clearInterval(unlockTimer);}},1000);}
+function resume(){if(!paused)return;paused=false;clearInterval(unlockTimer);$("pauseMenu").classList.add("hidden");lastTick=performance.now();if(transitionLock)transitionTimer=setTimeout(endTransition,2000);}
+function start(){paused=false;$("pauseMenu").classList.add("hidden");score=passed=played=0;history=[];msLeft=duration*1000;timeLeft=duration;transitionLock=false;clearTimeout(transitionTimer);$("answerFeedback").className="answer-feedback";show("game");document.body.classList.add("playing");document.activeElement?.blur();enterImmersive();keepAwake();beep(520,80);nextCard();$("timer").textContent=timeLeft;lastTick=performance.now();clearInterval(interval);interval=setInterval(tick,100);}
 // Counts only unlocked time, so the 2s handoff never eats into the round.
-function tick(){const now=performance.now(),delta=Math.min(now-lastTick,1000);lastTick=now;if(transitionLock)return;msLeft-=delta;timeLeft=Math.max(0,Math.ceil(msLeft/1000));if(msLeft<=0)finish();}
+function tick(){const now=performance.now(),delta=Math.min(now-lastTick,1000);lastTick=now;if(transitionLock||paused)return;msLeft-=delta;timeLeft=Math.max(0,Math.ceil(msLeft/1000));if(msLeft<=0)finish();$("timer").textContent=timeLeft;}
 async function keepAwake(){try{const l=await navigator.wakeLock?.request("screen");if(!l)return;if(document.body.classList.contains("playing"))wakeLock=l;else l.release();}catch(e){}}
-function stopRound(){clearInterval(interval);interval=null;clearTimeout(transitionTimer);clearTimeout(holdTimer);transitionLock=false;current=null;imageRequest++;try{wakeLock?.release();}catch(e){}wakeLock=null;leaveImmersive();document.body.classList.remove("playing");}
+function stopRound(){clearInterval(interval);interval=null;clearTimeout(transitionTimer);clearInterval(unlockTimer);paused=false;$("pauseMenu").classList.add("hidden");transitionLock=false;current=null;imageRequest++;try{wakeLock?.release();}catch(e){}wakeLock=null;leaveImmersive();document.body.classList.remove("playing");}
 function nextCard(){if(!deck.length)deck=shuffle(allItems().filter(x=>selectedTheme==="Random"||x.theme===selectedTheme));current=deck.pop();if(!current){finish();return;}renderCard(current);}
 function danbooruTags(item){return characterTags[item.name]||null;}
 async function loadCharacterImage(item){
  const img=$("characterImage"),placeholder=$("loadingImage"),request=++imageRequest;
  img.classList.add("hidden");img.removeAttribute("src");placeholder.classList.remove("hidden");placeholder.textContent="✦";
  const tags=danbooruTags(item);if(!tags)return;
- // Danbooru's tag search is exact; rating:g excludes sensitive/questionable/explicit posts.
- // Require solo and prefer a simple background so cards remain legible at a glance.
+ // Anonymous searches allow only 2 tags (character + solo); rating: does not count.
+ const blocked=/(^| )(swimsuit|bikini|underwear|panties|bra|lingerie|cleavage|nude|ass|blood|gore|guro|comic|meme)( |$)/;
  for(const tag of tags){
-  for(const poseTags of ["solo standing","solo"]){
-   try{
-    const q=encodeURIComponent(`rating:g ${tag} ${poseTags} order:score`);
-    const response=await fetch(`${DANBOORU}?tags=${q}&limit=12&only=id,tag_string,score,rating,large_file_url,file_url,preview_file_url`);
-    if(!response.ok)continue;
-    const posts=await response.json();
-    if(request!==imageRequest||current!==item)return;
-    const exact=posts.filter(p=>p.rating==="g"&&String(p.tag_string||"").split(/\s+/).includes(tag)&&p.score>=0);
-    // Prefer clean, simple compositions and full-body/standing poses; exact character tag is mandatory.
-    exact.sort((a,b)=>{
-     const rank=p=>Number(String(p.tag_string).includes("simple_background"))*3+Number(String(p.tag_string).includes("full_body"))*2+Number(String(p.tag_string).includes("standing"));
-     return rank(b)-rank(a)||(b.score||0)-(a.score||0);
-    });
-    const chosen=exact.find(p=>p.large_file_url||p.file_url||p.preview_file_url);
-    if(chosen){
-     const url=chosen.large_file_url||chosen.file_url||chosen.preview_file_url;
-     img.onload=()=>{if(request!==imageRequest)return;placeholder.classList.add("hidden");img.classList.remove("hidden");item.sourceUrl=`https://danbooru.donmai.us/posts/${chosen.id}`;};
-     img.onerror=()=>{if(request===imageRequest){img.classList.add("hidden");placeholder.classList.remove("hidden");}};
-     img.src=url;return;
-    }
-   }catch(e){}
-  }
+  try{
+   const q=new URLSearchParams({tags:`${tag} solo rating:g`,limit:"60",random:"true"});
+   const response=await fetch(`${DANBOORU}?${q}`);
+   if(!response.ok)continue;
+   const posts=await response.json();
+   if(request!==imageRequest||current!==item)return;
+   const safe=posts.filter(p=>p.rating==="g"&&p.score>=0&&/^(jpg|jpeg|png|webp)$/.test(p.file_ext)&&(p.large_file_url||p.file_url)&&String(p.tag_string).split(" ").includes(tag)&&!blocked.test(p.tag_string));
+   if(!safe.length)continue;
+   const clean=safe.filter(p=>/simple_background|white_background|full_body/.test(p.tag_string));
+   const pool=clean.length>=3?clean:safe;
+   const chosen=pool[Math.floor(Math.random()*pool.length)];
+   img.onload=()=>{if(request!==imageRequest)return;placeholder.classList.add("hidden");img.classList.remove("hidden");item.sourceUrl=`https://danbooru.donmai.us/posts/${chosen.id}`;};
+   img.onerror=()=>{if(request===imageRequest){img.classList.add("hidden");placeholder.classList.remove("hidden");}};
+   img.src=chosen.large_file_url||chosen.file_url;return;
+  }catch(e){}
  }
 }
 function renderCard(item){
@@ -89,24 +82,19 @@ function renderCard(item){
  loadCharacterImage(item);
 }
 function answer(correct){
- if(!current||transitionLock||timeLeft<=0)return;
+ if(!current||paused||transitionLock||timeLeft<=0)return;
  transitionLock=true;played++;if(correct)score++;else passed++;
  history.push({item:current,name:isMs()?(current.nameMs||current.name):current.name,correct});
  playFeedback(correct);const feedback=$("answerFeedback");feedback.textContent=correct?(isMs()?"BETUL!":"CORRECT!"):(isMs()?"LALU!":"PASS!");feedback.className="answer-feedback show "+(correct?"is-correct":"is-pass");
  // Freeze the round timer and reject every additional input during the two-second handoff.
- transitionTimer=setTimeout(()=>{feedback.classList.remove("show");transitionLock=false;if(timeLeft<=0){finish();return;}nextCard();},2000);
+ transitionTimer=setTimeout(endTransition,2000);
 }
 function finish(){stopRound();$("finalScore").textContent=score;$("passedCount").textContent=passed;$("playedCount").textContent=played;$("answerReview").innerHTML=history.slice(-12).map(x=>`<div class="review-item">${escapeHtml(x.name)}${x.item.sourceUrl?`<a href="${x.item.sourceUrl}" target="_blank" rel="noopener noreferrer" style="color:#d8caff">Danbooru</a>`:""}<span>${x.correct?"✓":"↷"}</span></div>`).join("");show("results");beep(520,180);}
 function exitGame(){stopRound();show("home");renderThemes();}
-// Act on release. Holding the left half for 5s exits, and never also counts as a pass.
-function bindZone(id,correct){const el=$(id);let pid=null,held=false;
- el.addEventListener("pointerdown",e=>{if(pid!==null||e.button>0)return;e.preventDefault();pid=e.pointerId;held=false;try{el.setPointerCapture(pid);}catch(x){}if(!correct)holdTimer=setTimeout(()=>{held=true;pid=null;exitGame();},5000);});
- const end=(e,tap)=>{if(e.pointerId!==pid)return;pid=null;if(!correct)clearTimeout(holdTimer);if(tap&&!held)answer(correct);};
- // Stops the finger lift after a 5s hold from clicking whatever is now underneath.
- el.addEventListener("touchend",e=>e.preventDefault(),{passive:false});
- el.addEventListener("pointerup",e=>end(e,true));el.addEventListener("pointercancel",e=>end(e,false));el.addEventListener("lostpointercapture",e=>end(e,false));
-}
+function bindZone(id,correct){$(id).addEventListener("pointerdown",e=>{e.preventDefault();if(e.button<=0)answer(correct);});}
 bindZone("passZone",false);bindZone("correctZone",true);
+$("pauseBtn").onclick=pause;$("resumeBtn").onclick=resume;$("quitBtn").onclick=exitGame;
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
 $("game").addEventListener("contextmenu",e=>e.preventDefault());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&document.body.classList.contains("playing"))keepAwake();});
 function renderCustom(){const list=$("customList");list.innerHTML=custom.length?custom.map((x,i)=>`<div class="custom-list-item"><span><b>${escapeHtml(x.name)}</b> · ${escapeHtml(x.theme)}</span><button data-del="${i}">Remove</button></div>`).join(""):"<p class='muted'>No custom entries yet.</p>";list.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{custom.splice(Number(b.dataset.del),1);saveCustom();});}
@@ -120,7 +108,7 @@ $("duration").onchange=e=>{duration=Number(e.target.value);localStorage.setItem(
 $("language").onchange=e=>{language=e.target.value;localStorage.setItem("hu_lang",language);renderThemes();};
 $("soundToggle").onchange=e=>{sound=e.target.checked;localStorage.setItem("hu_sound",sound);};
 $("langBtn").onclick=()=>{language=language==="en"?"ms":"en";localStorage.setItem("hu_lang",language);$("language").value=language;renderThemes();};
-document.addEventListener("keydown",e=>{if(!$("game").classList.contains("active"))return;if(e.repeat)return;if(e.key==="Escape")exitGame();if(e.key==="ArrowUp"||e.key===" "){e.preventDefault();answer(true);}if(e.key==="ArrowDown"||e.key==="Backspace"){e.preventDefault();answer(false);}});
+document.addEventListener("keydown",e=>{if(!$("game").classList.contains("active"))return;if(e.repeat)return;if(e.key==="Escape"){paused?resume():pause();return;}if(e.key==="ArrowUp"||e.key===" "){e.preventDefault();answer(true);}if(e.key==="ArrowDown"||e.key==="Backspace"){e.preventDefault();answer(false);}});
 window.addEventListener("headsUpKey",e=>{if(!$("game").classList.contains("active"))return;if(e.detail?.action==="correct")answer(true);if(e.detail?.action==="pass")answer(false);});
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 renderThemes();

@@ -23,3 +23,11 @@ body.playing .topbar{display:none}
 .answer-feedback.show{opacity:1}
 .answer-feedback.is-correct{color:#83f0c6;background:#0b302bcc}
 .answer-feedback.is-pass{color:#ff9ac0;background:#321b31cc}
+.art{margin-top:52px}
+#pauseBtn,#timer{position:fixed;top:calc(12px + env(safe-area-inset-top));z-index:9;height:48px;min-width:56px;border-radius:14px;background:#242943;border:1px solid #454b70;display:grid;place-items:center}
+#pauseBtn{left:calc(14px + env(safe-area-inset-left));font-size:18px;touch-action:manipulation}
+#timer{right:calc(14px + env(safe-area-inset-right));font:700 28px 'Space Grotesk',sans-serif;color:var(--yellow);pointer-events:none}
+#pauseMenu{position:fixed;inset:0;z-index:20;background:#101326f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#pauseMenu.hidden{display:none}
+#pauseMenu button{width:min(280px,80vw)}
+#pauseMenu button:disabled{opacity:.4}
