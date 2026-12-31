@@ -64,10 +64,12 @@ async function loadCharacterImage(item){
  const blocked=/(^| )(swimsuit|bikini|underwear|panties|bra|lingerie|cleavage|nude|ass|blood|gore|guro|comic|meme|trading_card|card_\(medium\))( |$)/;
  for(const tag of tags){
   try{
-   const q=new URLSearchParams({tags:`${tag} solo rating:g`,limit:"40",random:"true",only:"id,tag_string,score,rating,file_ext,large_file_url,file_url,preview_file_url"});
-   const response=await fetch(`${DANBOORU}?${q}`);
+   const q=new URLSearchParams({tags:`${tag} solo rating:g`,limit:"100",only:"id,tag_string,score,rating,file_ext,large_file_url,file_url,preview_file_url"});
+   // Vary the results by picking one of the first 3 pages; rarer characters fall back to page 1.
+   q.set("page",String(1+Math.floor(Math.random()*3)));
+   let response=await fetch(`${DANBOORU}?${q}`),posts=response.ok?await response.json():[];
+   if(response.ok&&!posts.length&&q.get("page")!=="1"){q.set("page","1");response=await fetch(`${DANBOORU}?${q}`);posts=response.ok?await response.json():[];}
    if(!response.ok){why=`Danbooru replied ${response.status}`;continue;}
-   const posts=await response.json();
    if(request!==imageRequest||current!==item)return;
    const safe=posts.filter(p=>p.rating==="g"&&p.score>=0&&/^(jpg|jpeg|png|webp)$/.test(p.file_ext)&&(p.large_file_url||p.file_url)&&String(p.tag_string).split(" ").includes(tag)&&!blocked.test(p.tag_string));
    if(!safe.length)continue;
