@@ -1,0 +1,10 @@
+{
+  "name": "Heads Up Party",
+  "short_name": "Heads Up",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101326",
+  "theme_color": "#101326",
+  "orientation": "portrait",
+  "description": "Bilingual party guessing game"
+}

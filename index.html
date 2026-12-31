@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101326"><meta name="description" content="A bilingual party guessing game.">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css"><title>Heads Up Party</title>
+</head>
+<body>
+  <main id="app">
+    <header class="topbar"><div class="brand"><span class="brand-icon">✦</span><span>HEADS UP <b>PARTY</b></span></div><button id="langBtn" class="ghost small">EN / BM</button></header>
+    <section id="home" class="screen active">
+      <div class="hero"><div class="eyebrow">THE PARTY GAME</div><h1>What's on<br><span>your head?</span></h1><p>Pick a category, hold your phone up and let the guessing begin.</p></div>
+      <div class="section-head"><h2 id="chooseTitle">Choose a theme</h2><span id="themeCount" class="muted"></span></div>
+      <div id="themeGrid" class="theme-grid"></div>
+      <div class="home-actions"><button id="customBtn" class="secondary">＋ Custom themes</button><button id="settingsBtn" class="secondary">⚙ Game settings</button></div>
+      <p class="tiny-note">Tip: Android app supports volume keys. In a browser, use the on-screen controls.</p>
+    </section>
+    <section id="ready" class="screen centered">
+      <button class="back" data-back="home">← Back</button><div class="ready-icon">📱</div><div class="eyebrow">GET READY</div><h1 id="readyTitle">Gaming</h1><p id="readyDesc">Place your phone against your forehead with the screen facing your friends.</p>
+      <div class="instruction-card"><span>⬆️</span><div><b>VOLUME UP</b><small>Correct answer</small></div><span>⬇️</span><div><b>VOLUME DOWN</b><small>Pass this card</small></div></div>
+      <button id="startBtn" class="primary huge">I'm ready <span>→</span></button>
+      <p class="tiny-note">60 seconds · You can change the timer in settings</p>
+    </section>
+    <section id="game" class="screen game-screen">
+      <button id="passZone" class="touch-zone pass-zone" aria-label="Pass this card"><span>↶ PASS</span></button>
+      <button id="correctZone" class="touch-zone correct-zone" aria-label="Correct answer"><span>✓ CORRECT</span></button>
+      <div id="answerFeedback" class="answer-feedback" aria-live="polite"></div>
+      <div class="game-top"><button id="quitBtn" class="ghost">✕ Exit</button><div class="timer-wrap"><div class="timer" id="timer">60</div><div class="timer-label">SECONDS</div></div><div class="score-pill">✓ <span id="score">0</span></div></div>
+      <div class="progress"><div id="progressBar"></div></div>
+      <div id="card" class="guess-card">
+        <div id="loadingImage" class="image-placeholder">✦</div>
+        <img id="characterImage" class="character-image hidden" alt="" referrerpolicy="no-referrer">
+        <div class="card-content"><div id="cardTheme" class="card-kicker"></div><h2 id="word">READY?</h2><div id="franchise" class="franchise"></div><div id="subtext" class="subtext"></div><a id="imageSource" class="image-source hidden" target="_blank" rel="noopener noreferrer">Image source: Danbooru</a></div>
+      </div>
+      <div class="game-hint">Tap left to pass · Tap right if correct</div>
+      <div class="game-controls"><button id="passBtn" class="pass-btn">↷ <span>PASS</span></button><button id="correctBtn" class="correct-btn">✓ <span>CORRECT</span></button></div>
+      <div class="key-hint">Android: Volume ↓ Pass · Volume ↑ Correct</div>
+    </section>
+    <section id="results" class="screen centered">
+      <div class="result-icon">🏆</div><div class="eyebrow">ROUND COMPLETE</div><h1>Nice playing!</h1><div class="result-score"><strong id="finalScore">0</strong><span>correct answers</span></div>
+      <div class="result-stats"><div><b id="passedCount">0</b><small>Passed</small></div><div><b id="playedCount">0</b><small>Played</small></div></div>
+      <button id="againBtn" class="primary huge">Play again ↻</button><button id="homeBtn" class="secondary wide">Back to themes</button>
+      <div id="answerReview" class="review"></div>
+    </section>
+    <section id="custom" class="screen">
+      <button class="back" data-back="home">← Back</button><div class="eyebrow">MAKE IT YOURS</div><h1>Custom themes</h1><p class="muted">Add your own theme and words. Custom entries stay on this device.</p>
+      <form id="customForm" class="form-card">
+        <label>Theme name<input id="newTheme" required maxlength="32" placeholder="e.g. Malaysian food"></label>
+        <label>Word / answer<input id="newWord" required maxlength="60" placeholder="e.g. Nasi lemak"></label>
+        <label>Franchise / source<input id="newSource" maxlength="60" placeholder="e.g. Malaysian cuisine"></label>
+        <label>Subtext<input id="newSubtext" maxlength="40" placeholder="e.g. Food"></label>
+        <button class="primary wide" type="submit">＋ Add entry</button>
+      </form><div id="customList" class="custom-list"></div>
+    </section>
+    <section id="settings" class="screen">
+      <button class="back" data-back="home">← Back</button><div class="eyebrow">PREFERENCES</div><h1>Game settings</h1>
+      <div class="form-card">
+        <label>Round duration<select id="duration"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="90">90 seconds</option><option value="120">120 seconds</option></select></label>
+        <label>Language<select id="language"><option value="en">English</option><option value="ms">Bahasa Melayu</option></select></label>
+        <label class="toggle-row"><span>Sound effects</span><input id="soundToggle" type="checkbox" checked></label>
+        <p class="tiny-note">Character art is looked up from Danbooru using General-rated posts only. Images need internet; the game and starter words work offline after the first visit.</p>
+      </div>
+    </section>
+    <div id="toast" class="toast"></div>
+  </main>
+  <script src="data.js"></script><script src="app.js"></script>
+</body></html>
