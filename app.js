@@ -20,7 +20,7 @@ function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.re
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2100);}
 // Square/saw waves through a compressor carry much better on phone speakers than a quiet sine.
 function beep(freq=660,ms=100,type="square",delay=0){if(!sound)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state!=="running")audioCtx.resume();const t=audioCtx.currentTime+delay,o=audioCtx.createOscillator(),g=audioCtx.createGain(),k=audioCtx.createDynamicsCompressor();o.type=type;o.frequency.value=freq;o.connect(g);g.connect(k);k.connect(audioCtx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.7,t+.012);g.gain.setValueAtTime(.7,t+ms*.7/1000);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.start(t);o.stop(t+ms/1000+.02);}catch(e){}}
-function playFeedback(correct){if(correct){beep(988,130);beep(1319,260,"square",.13);}else{beep(440,160,"sawtooth");beep(294,300,"sawtooth",.17);}}
+function playFeedback(correct){if(correct){beep(988,130);beep(1319,260,"square",.13);}else{beep(784,150);beep(523,300,"square",.15);}}
 function renderThemes(){
  const grid=$("themeGrid"), customThemes=[...new Set(custom.map(x=>x.theme))];
  const names=[...themes,...customThemes.filter(t=>!themes.includes(t))];grid.innerHTML="";
@@ -55,16 +55,16 @@ function nextCard(){if(!deck.length)deck=shuffle(allItems().filter(x=>selectedTh
 function danbooruTags(item){return characterTags[item.name]||null;}
 async function loadCharacterImage(item){
  const img=$("characterImage"),placeholder=$("loadingImage"),request=++imageRequest;
- img.classList.add("hidden");img.removeAttribute("src");placeholder.classList.remove("hidden");placeholder.textContent="✦";
+ img.classList.add("hidden");img.removeAttribute("src");img.parentElement.style.removeProperty("--art");placeholder.classList.remove("hidden");placeholder.textContent="✦";
  const tags=danbooruTags(item);const note=m=>{if(request===imageRequest&&current===item)placeholder.textContent=m;};
  if(!window.HEADSUP_TAGS){note("Picture error: tags.js is missing");return;}
  if(!tags)return;
  note("Loading picture…");let why="no suitable picture found";
  // Anonymous searches allow only 2 tags (character + solo); rating: does not count.
  const blocked=/(^| )(swimsuit|bikini|underwear|panties|bra|lingerie|cleavage|nude|ass|blood|gore|guro|comic|meme|trading_card|card_\(medium\))( |$)/;
- for(const tag of tags){
+ for(const [tag,extra] of [...tags.map(t=>[t," close-up"]),...tags.map(t=>[t,""])]){
   try{
-   const q=new URLSearchParams({tags:`${tag} solo rating:g`,limit:"100",only:"id,tag_string,score,rating,file_ext,large_file_url,file_url,preview_file_url"});
+   const q=new URLSearchParams({tags:`${tag}${extra} rating:g`,limit:"100",only:"id,tag_string,score,rating,file_ext,large_file_url,file_url,preview_file_url"});
    // Vary the results by picking one of the first 3 pages; rarer characters fall back to page 1.
    q.set("page",String(1+Math.floor(Math.random()*3)));
    let response=await fetch(`${DANBOORU}?${q}`),posts=response.ok?await response.json():[];
@@ -73,11 +73,13 @@ async function loadCharacterImage(item){
    if(request!==imageRequest||current!==item)return;
    const safe=posts.filter(p=>p.rating==="g"&&p.score>=0&&/^(jpg|jpeg|png|webp)$/.test(p.file_ext)&&(p.large_file_url||p.file_url)&&String(p.tag_string).split(" ").includes(tag)&&!blocked.test(p.tag_string));
    if(!safe.length)continue;
-   const clean=safe.filter(p=>/simple_background|white_background|full_body/.test(p.tag_string));
-   const pool=clean.length>=3?clean:safe;
+   // solo would be a third tag, so prefer it (and tight framing) here instead.
+   const has=(p,t)=>String(p.tag_string).split(" ").includes(t);
+   let pool=safe;
+   for(const want of [p=>has(p,"solo"),p=>has(p,"close-up")||has(p,"portrait")||has(p,"upper_body")]){const m=pool.filter(want);if(m.length)pool=m;}
    const chosen=pool[Math.floor(Math.random()*pool.length)];
    const urls=[chosen.large_file_url||chosen.file_url,chosen.preview_file_url].filter(Boolean);
-   img.onload=()=>{if(request!==imageRequest)return;placeholder.classList.add("hidden");img.classList.remove("hidden");item.sourceUrl=`https://danbooru.donmai.us/posts/${chosen.id}`;};
+   img.onload=()=>{if(request!==imageRequest)return;placeholder.classList.add("hidden");img.classList.remove("hidden");img.parentElement.style.setProperty("--art",`url("${img.src}")`);item.sourceUrl=`https://danbooru.donmai.us/posts/${chosen.id}`;};
    img.onerror=()=>{if(request!==imageRequest)return;urls.shift();if(urls.length)img.src=urls[0];else note("Picture error: image file would not load");};
    img.src=urls[0];return;
   }catch(e){why=`search failed (${e.name})`;}
@@ -85,7 +87,9 @@ async function loadCharacterImage(item){
  note("Picture error: "+why);
 }
 function renderCard(item){
- $("word").textContent=isMs()?(item.nameMs||item.name):item.name;$("franchise").textContent=item.franchise||"";$("subtext").textContent=(isMs()?(item.subtextMs||item.subtext):item.subtext)||item.theme;$("cardTheme").textContent=item.theme;
+ $("word").textContent=isMs()?(item.nameMs||item.name):item.name;$("franchise").textContent=item.franchise||"";$("cardTheme").textContent=selectedTheme;
+ // The character's own theme only adds information in a Random round.
+ $("subtext").textContent=selectedTheme==="Random"?item.theme:"";
  loadCharacterImage(item);
 }
 function answer(correct){

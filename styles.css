@@ -32,3 +32,9 @@ body.playing .topbar{display:none}
 #pauseMenu button{width:min(280px,80vw)}
 #pauseMenu button:disabled{opacity:.4}
 .image-placeholder{font-size:16px;text-align:center;padding:12px}
+/* v8: artwork fills the card, text sits over a dark lower half */
+.guess-card{position:relative}
+.art{position:absolute;inset:0;margin:0;overflow:hidden}
+.art::before{content:"";position:absolute;inset:-30px;background:var(--art) center/cover;filter:blur(22px) brightness(.55)}
+.character-image{padding:0}
+.card-content{position:absolute;left:0;right:0;bottom:0;height:50%;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(transparent,#000a 45%,#000e);text-shadow:0 2px 8px #000,0 0 3px #000}
